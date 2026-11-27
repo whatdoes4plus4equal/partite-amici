@@ -1,0 +1,32 @@
+name: Aggiorna partite
+
+on:
+  schedule:
+    - cron: "0 6,23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Scarica i dati e avvisa
+        env:
+          FOOTBALL_DATA_KEY: ${{ secrets.FOOTBALL_DATA_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORZA: ${{ github.event_name == 'workflow_dispatch' }}
+        run: python fetch_partite.py
+      - name: Salva il file aggiornato
+        run: |
+          git config user.name "bot partite"
+          git config user.email "bot@example.com"
+          git add partite.json
+          git commit -m "Aggiorno partite" || echo "Nessuna modifica"
+          git push
