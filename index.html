@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partite Serie A e Champions</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #f4f6f8; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 24px; }
+  .banner { padding: 14px; border-radius: 10px; font-weight: bold; margin: 12px 0; }
+  .si { background: #d9f7d9; }
+  .no { background: #e5e7eb; }
+  .partita { background: white; border-radius: 10px; padding: 12px; margin: 8px 0; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .comp { font-size: .8rem; color: #666; margin-bottom: 4px; }
+  .riga { display: flex; justify-content: space-between; gap: 8px; font-size: 1.05rem; }
+  .agg { font-size: .8rem; color: #666; margin-top: 24px; }
+</style>
+</head>
+<body>
+<h1>⚽ Partite Serie A e Champions</h1>
+<div id="banner" class="banner no">Carico i dati...</div>
+
+<h2>Oggi</h2>
+<div id="oggi"></div>
+
+<h2>Prossime partite</h2>
+<div id="prossime"></div>
+
+<h2>Ultimi risultati</h2>
+<div id="risultati"></div>
+
+<p class="agg" id="agg"></p>
+
+<script>
+const FUSO = "Europe/Rome";
+
+// Restituisce la data come 2026-11-27, comoda per confrontare i giorni
+function giorno(d) {
+  return d.toLocaleDateString("sv-SE", { timeZone: FUSO });
+}
+function ora(d) {
+  return d.toLocaleTimeString("it-IT", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
+}
+function dataBella(d) {
+  return d.toLocaleDateString("it-IT", { timeZone: FUSO, weekday: "short", day: "numeric", month: "short" });
+}
+
+// Costruisce il riquadro di una partita
+function scheda(p, conData) {
+  const finita = p.stato === "FINISHED";
+  const centro = finita ? p.golCasa + " - " + p.golOspite : ora(p.d);
+  const quando = conData ? " · " + dataBella(p.d) : "";
+  return '<div class="partita">' +
+    '<div class="comp">' + p.competizione + quando + '</div>' +
+    '<div class="riga"><span>' + p.casa + '</span><strong>' + centro + '</strong><span>' + p.ospite + '</span></div>' +
+    '</div>';
+}
+
+function mostra(idElemento, lista, conData, vuoto) {
+  document.getElementById(idElemento).innerHTML =
+    lista.length ? lista.map(p => scheda(p, conData)).join("") : "<p>" + vuoto + "</p>";
+}
+
+fetch("partite.json?" + Date.now())
+  .then(r => r.json())
+  .then(dati => {
+    const oggiStr = giorno(new Date());
+    const tutte = dati.partite
+      .map(p => ({ ...p, d: new Date(p.data) }))
+      .sort((a, b) => a.d - b.d);
+
+    const oggi = tutte.filter(p => giorno(p.d) === oggiStr);
+    const prossime = tutte.filter(p => giorno(p.d) > oggiStr).slice(0, 8);
+    const risultati = tutte
+      .filter(p => giorno(p.d) < oggiStr && p.stato === "FINISHED")
+      .slice(-8)
+      .reverse();
+
+    const banner = document.getElementById("banner");
+    if (oggi.length > 0) {
+      banner.className = "banner si";
+      banner.textContent = oggi.length === 1 ? "Oggi c'è 1 partita!" : "Oggi ci sono " + oggi.length + " partite!";
+    } else {
+      banner.className = "banner no";
+      banner.textContent = "Oggi niente partite.";
+    }
+
+    mostra("oggi", oggi, false, "Nessuna partita oggi.");
+    mostra("prossime", prossime, true, "Nessuna partita in programma.");
+    mostra("risultati", risultati, true, "Ancora nessun risultato.");
+
+    const agg = new Date(dati.aggiornato);
+    document.getElementById("agg").textContent = "Dati aggiornati il " + dataBella(agg) + " alle " + ora(agg);
+  })
+  .catch(() => {
+    const banner = document.getElementById("banner");
+    banner.className = "banner no";
+    banner.textContent = "Non riesco a caricare i dati. Riprova più tardi.";
+  });
+</script>
+</body>
+</html>
